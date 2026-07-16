@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CheckPoint Vision</title>
+<style>
+  :root{
+    --bg:#14171c;
+    --bg-grad-top:#1a2029;
+    --panel:#1b1f27;
+    --panel-2:#20252f;
+    --line:#2b3140;
+    --text:#e8eaed;
+    --muted:#8b94a3;
+    --amber:#f5a623;
+    --amber-dim:#a97a2a;
+    --safe:#34d399;
+    --alert:#ef4444;
+    --safe-glow:rgba(52,211,153,.18);
+    --alert-glow:rgba(239,68,68,.18);
+    --radius:10px;
+  }
+  body.light{
+    --bg:#f4f6fb;
+    --bg-grad-top:#ffffff;
+    --panel:#ffffff;
+    --panel-2:#f7f9fc;
+    --line:#d5dae4;
+    --text:#1b2430;
+    --muted:#5d6778;
+    --amber:#d97706;
+    --amber-dim:#92400e;
+    --safe:#16a34a;
+    --alert:#dc2626;
+    --safe-glow:rgba(22,163,74,.10);
+    --alert-glow:rgba(220,38,38,.10);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, var(--bg-grad-top) 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:48px 20px;
+    transition:background .25s ease, color .25s ease;
+  }
+  @font-face{
+    font-family:'Oswald-fallback';
+    src:local('Arial Narrow'),local('Arial');
+  }
+  .display{
+    font-family:'Oswald','Oswald-fallback',Impact,sans-serif;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+  }
+  .mono{
+    font-family:'JetBrains Mono','SF Mono',Consolas,monospace;
+  }
+
+  .station{
+    width:100%;
+    max-width:760px;
+  }
+
+  /* header */
+  .header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:22px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand-mark{
+    width:34px;height:34px;border-radius:6px;
+    background:linear-gradient(160deg,var(--amber),var(--amber-dim));
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:#ffffff;font-size:15px;
+  }
+  .brand-text h1{
+    font-size:19px;margin:0;line-height:1.1;
+  }
+  .brand-text span{
+    font-size:11px;color:var(--muted);
+    letter-spacing:.12em;text-transform:uppercase;
+  }
+  .clock{
+    text-align:right;font-size:12px;color:var(--muted);
+  }
+  .clock b{color:var(--text);font-size:13px;display:block}
+
+  .header-right{
+    display:flex;align-items:center;gap:16px;
+  }
+  .theme-toggle{
+    display:flex;align-items:center;gap:0;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:999px;
+    padding:3px;
+    cursor:pointer;
+    position:relative;
+  }
+  .theme-toggle button{
+    background:none;border:none;cursor:pointer;
+    width:30px;height:30px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted);position:relative;z-index:1;
+    transition:color .2s ease;
+  }
+  .theme-toggle button.active{color:#1a1300}
+  .theme-toggle .knob{
+    position:absolute;top:3px;left:3px;
+    width:30px;height:30px;border-radius:50%;
+    background:linear-gradient(160deg,var(--amber),var(--amber-dim));
+    transition:transform .2s ease;
+    z-index:0;
+  }
+  body.light .theme-toggle .knob{transform:translateX(30px)}
+
+  /* status strip */
+  .status-strip{
+    display:flex;gap:10px;margin-bottom:20px;
+  }
+  .pill{
+    flex:1;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:10px 14px;
+    font-size:11px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .pill b{color:var(--text);font-size:12px;text-transform:none;letter-spacing:0}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--safe);box-shadow:0 0 8px var(--safe);flex:none}
+  .dot.idle{background:var(--muted);box-shadow:none}
+  .dot.busy{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* main panel */
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+
+  .tabs{
+    display:flex;
+    border-bottom:1px solid var(--line);
+  }
+  .tab{
+    flex:1;
+    padding:14px 12px;
+    text-align:center;
+    font-size:12px;
+    letter-spacing:.08em;
+    color:var(--muted);
+    background:none;
+    border:none;
+    cursor:pointer;
+    text-transform:uppercase;
+    position:relative;
+  }
+  .tab.active{color:#d97706;font-weight:700}
+  .tab.active::after{
+    content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--amber);
+  }
+  .tab:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+
+  .pane{padding:24px;display:none}
+  .pane.active{display:block}
+
+  /* capture stage */
+  .stage{
+    position:relative;
+    border:1px dashed var(--line);
+    border-radius:8px;
+    min-height:280px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:
+      linear-gradient(var(--panel-2),var(--panel-2)) padding-box;
+    overflow:hidden;
+  }
+  .stage.drag{border-color:#d97706;background:#fff8eb}
+  .stage video,.stage img{
+    width:100%;height:100%;object-fit:cover;position:absolute;inset:0;display:none;
+  }
+  .placeholder{
+    text-align:center;color:var(--muted);padding:20px;
+  }
+  .placeholder svg{opacity:.5;margin-bottom:10px}
+  .placeholder p{font-size:13px;margin:0}
+  .placeholder small{font-size:11px;color:#b45309;font-weight:600}
+
+  /* scan sweep signature element */
+  .sweep{
+    position:absolute;inset:0;display:none;pointer-events:none;
+  }
+  .sweep.on{display:block}
+  .sweep::before{
+    content:"";
+    position:absolute;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,transparent,var(--amber) 20%,#fff 50%,var(--amber) 80%,transparent);
+    box-shadow:0 0 16px 2px var(--amber);
+    animation:sweep 1.6s linear infinite;
+  }
+  .sweep::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(0deg,rgba(245,166,35,.05) 0 2px,transparent 2px 4px);
+  }
+  @keyframes sweep{
+    0%{top:0%}
+    100%{top:100%}
+  }
+
+  .stage-actions{
+    position:absolute;bottom:12px;left:12px;right:12px;
+    display:flex;gap:8px;justify-content:center;flex-wrap:wrap;
+  }
+
+  /* buttons */
+  button.btn{
+    font-family:inherit;
+    font-size:12px;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    padding:10px 18px;
+    border-radius:6px;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    cursor:pointer;
+    transition:transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  button.btn:hover{border-color:var(--amber-dim);transform:translateY(-1px)}
+  button.btn:active{transform:translateY(0)}
+  button.btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  button.btn.primary{
+    background:linear-gradient(160deg,var(--amber),var(--amber-dim));
+    color:#1a1300;border:none;font-weight:700;
+  }
+  button.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+  .run-row{
+    margin-top:18px;display:flex;justify-content:center;
+  }
+  .run-btn{
+    width:100%;padding:14px;font-size:13px;
+  }
+
+  input[type=file]{display:none}
+
+  /* result */
+  .result{
+    margin-top:20px;
+    border-radius:8px;
+    padding:22px;
+    display:none;
+    border:1px solid var(--line);
+    text-align:center;
+  }
+  .result.show{display:block}
+  .result.safe{background:var(--safe-glow);border-color:var(--safe)}
+  .result.alert{background:var(--alert-glow);border-color:var(--alert);animation:flash .5s ease-in-out 2}
+  @keyframes flash{0%,100%{background:var(--alert-glow)}50%{background:rgba(239,68,68,.35)}}
+
+  .result h2{
+    margin:6px 0 4px;font-size:22px;letter-spacing:.03em;
+  }
+  .result.safe h2{color:var(--safe)}
+  .result.alert h2{color:var(--alert)}
+  .result p{margin:0;color:var(--muted);font-size:12px}
+  .scan-id{
+    margin-top:14px;font-size:11px;color:var(--muted);
+    display:flex;justify-content:center;gap:18px;flex-wrap:wrap;
+  }
+  .scan-id b{color:var(--text)}
+
+  .icon-wrap{
+    width:52px;height:52px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    margin:0 auto;
+  }
+  .result.safe .icon-wrap{background:rgba(52,211,153,.15)}
+  .result.alert .icon-wrap{background:rgba(239,68,68,.15)}
+
+  footer{
+    margin-top:20px;text-align:center;color:var(--muted);font-size:11px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .sweep::before{animation:none}
+    .dot.busy{animation:none}
+    .result.alert{animation:none}
+  }
+
+  @media (max-width:520px){
+    .header{flex-direction:column;align-items:flex-start;gap:10px}
+    .clock{text-align:left}
+  }
+</style>
+</head>
+<body>
+<div class="station">
+
+  <div class="header">
+    <div class="brand">
+      <div class="brand-mark">CV</div>
+      <div class="brand-text">
+        <h1 class="display">CheckPoint Vision</h1>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle" id="themeToggle" role="group" aria-label="Theme">
+        <div class="knob"></div>
+        <button type="button" id="btnDark" class="active" aria-label="Dark mode" onclick="setTheme(false)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button type="button" id="btnLight" aria-label="Light mode" onclick="setTheme(true)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+      </div>
+      <div class="clock mono">
+        <b id="clockTime">--:--:--</b>
+        <span id="clockDate">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-strip">
+    <div class="pill"><span class="dot" id="linkDot"></span>Link <b id="linkStatus">Ready</b></div>
+    <div class="pill"><span class="dot idle" id="camDot"></span>Camera <b id="camStatus">Inactive</b></div>
+    <div class="pill"><span class="dot idle" id="fileDot"></span>Source <b id="fileStatus">None loaded</b></div>
+  </div>
+
+  <div class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab active display" id="tabCapture" role="tab" aria-selected="true" onclick="switchTab('capture')">Live Capture</button>
+      <button class="tab display" id="tabUpload" role="tab" aria-selected="false" onclick="switchTab('upload')">Upload Image</button>
+    </div>
+
+    <!-- CAPTURE PANE -->
+    <div class="pane active" id="paneCapture">
+      <div class="stage" id="stageCapture">
+        <div class="placeholder" id="capturePlaceholder">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <p>Camera feed will appear here</p>
+        </div>
+        <video id="video" autoplay playsinline muted></video>
+        <div class="sweep" id="sweepCapture"></div>
+        <div class="stage-actions">
+          <button class="btn" onclick="startCamera()">Open Camera</button>
+          <button class="btn" id="captureBtn" onclick="captureImage()" disabled>Capture Frame</button>
+        </div>
+      </div>
+      <canvas id="canvas" style="display:none"></canvas>
+    </div>
+
+    <!-- UPLOAD PANE -->
+    <div class="pane" id="paneUpload">
+      <div class="stage" id="stageUpload">
+        <div class="placeholder" id="uploadPlaceholder">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <p>Drag an image here, or choose a file</p>
+        </div>
+        <img id="preview" alt="Selected image preview">
+        <div class="sweep" id="sweepUpload"></div>
+        <div class="stage-actions">
+          <label class="btn" for="imageInput">Choose Image</label>
+        </div>
+      </div>
+      <input id="imageInput" type="file" accept="image/*">
+    </div>
+
+    <div style="padding:0 24px 24px">
+      <div class="run-row">
+        <button class="btn primary run-btn display" id="uploadBtn" onclick="uploadImage()" disabled>Run Screening</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="icon-wrap" id="resultIcon"></div>
+    <h2 class="display" id="status">—</h2>
+    <p id="statusSub">—</p>
+    <div class="scan-id mono">
+      <span>ID <b id="scanId">—</b></span>
+      <span>Time <b id="scanTime">—</b></span>
+      <span>Duration <b id="scanDuration">—</b></span>
+    </div>
+  </div>
+
+
+</div>
+
+<script>
+const API_URL="https://oylrqfjjh3.execute-api.ap-south-1.amazonaws.com/prod/upload";
+let selectedImage=null;
+let activeStream=null;
+
+/* clock */
+function tick(){
+  const d=new Date();
+  document.getElementById('clockTime').textContent=d.toLocaleTimeString('en-GB');
+  document.getElementById('clockDate').textContent=d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+}
+/* theme toggle */
+function setTheme(light){
+  document.body.classList.toggle('light',light);
+  document.getElementById('btnLight').classList.toggle('active',light);
+  document.getElementById('btnDark').classList.toggle('active',!light);
+}
+
+tick();setInterval(tick,1000);
+
+/* default state: show camera status as live (UI only, no actual stream request) */
+window.addEventListener('DOMContentLoaded',()=>{
+  setDot('camDot',true);
+  document.getElementById('camStatus').textContent='Live';
+});
+
+/* tabs */
+function switchTab(which){
+  const isCapture = which==='capture';
+  document.getElementById('tabCapture').classList.toggle('active',isCapture);
+  document.getElementById('tabCapture').setAttribute('aria-selected',isCapture);
+  document.getElementById('tabUpload').classList.toggle('active',!isCapture);
+  document.getElementById('tabUpload').setAttribute('aria-selected',!isCapture);
+  document.getElementById('paneCapture').classList.toggle('active',isCapture);
+  document.getElementById('paneUpload').classList.toggle('active',!isCapture);
+}
+
+/* camera */
+async function startCamera(){
+  try{
+    activeStream=await navigator.mediaDevices.getUserMedia({video:true});
+    const video=document.getElementById('video');
+    video.srcObject=activeStream;
+    video.style.display='block';
+    document.getElementById('capturePlaceholder').style.display='none';
+    document.getElementById('captureBtn').disabled=false;
+    setDot('camDot',true);
+    document.getElementById('camStatus').textContent='Live';
+  }catch(e){
+    setDot('camDot',false,true);
+    document.getElementById('camStatus').textContent='Blocked';
+  }
+}
+
+function captureImage(){
+  const video=document.getElementById('video');
+  if(!video.srcObject)return;
+  const canvas=document.getElementById('canvas');
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0);
+  canvas.toBlob(blob=>{
+    selectedImage=blob;
+    markSourceReady('Captured frame');
+  },'image/jpeg');
+}
+
+/* upload */
+const imageInput=document.getElementById('imageInput');
+imageInput.onchange=e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  loadFile(f);
+};
+
+const stageUpload=document.getElementById('stageUpload');
+['dragenter','dragover'].forEach(ev=>stageUpload.addEventListener(ev,e=>{
+  e.preventDefault();stageUpload.classList.add('drag');
+}));
+['dragleave','drop'].forEach(ev=>stageUpload.addEventListener(ev,e=>{
+  e.preventDefault();stageUpload.classList.remove('drag');
+}));
+stageUpload.addEventListener('drop',e=>{
+  const f=e.dataTransfer.files[0];
+  if(f && f.type.startsWith('image/')) loadFile(f);
+});
+
+function loadFile(f){
+  selectedImage=f;
+  const preview=document.getElementById('preview');
+  preview.src=URL.createObjectURL(f);
+  preview.style.display='block';
+  document.getElementById('uploadPlaceholder').style.display='none';
+  markSourceReady(f.name.length>22? f.name.slice(0,19)+'…' : f.name);
+}
+
+function markSourceReady(label){
+  setDot('fileDot',true);
+  document.getElementById('fileStatus').textContent=label;
+  document.getElementById('uploadBtn').disabled=false;
+  document.getElementById('result').classList.remove('show','safe','alert');
+}
+
+function setDot(id,ok,warn){
+  const el=document.getElementById(id);
+  el.classList.remove('idle','busy');
+  if(warn){el.style.background='var(--alert)';el.style.boxShadow='0 0 8px var(--alert)';return;}
+  if(ok){el.style.background='var(--safe)';el.style.boxShadow='0 0 8px var(--safe)';}
+  else{el.classList.add('idle');}
+}
+
+/* run screening */
+async function uploadImage(){
+  if(!selectedImage)return;
+  const btn=document.getElementById('uploadBtn');
+  btn.disabled=true;
+  btn.textContent='Scanning…';
+  document.getElementById('result').classList.remove('show','safe','alert');
+  document.getElementById('sweepCapture').classList.add('on');
+  document.getElementById('sweepUpload').classList.add('on');
+  document.getElementById('linkStatus').textContent='Processing';
+  document.getElementById('linkDot').classList.add('busy');
+
+  const started=Date.now();
+  const fr=new FileReader();
+  fr.onload=async ()=>{
+    const base64=fr.result.split(',')[1];
+    try{
+      const r=await fetch(API_URL,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({filename:'image_'+Date.now()+'.jpg',image:base64})
+      });
+      const raw=await r.json();
+      let data=raw;
+      if(typeof raw.body==='string'){data=JSON.parse(raw.body);}
+      finishScan(data,started);
+    }catch(err){
+      finishScan({success:false,error:'Connection failed'},started);
+      console.log(err);
+    }
+  };
+  fr.readAsDataURL(selectedImage);
+}
+
+function finishScan(data,started){
+  document.getElementById('sweepCapture').classList.remove('on');
+  document.getElementById('sweepUpload').classList.remove('on');
+  document.getElementById('linkDot').classList.remove('busy');
+  document.getElementById('linkStatus').textContent='Ready';
+  const btn=document.getElementById('uploadBtn');
+  btn.disabled=false;
+  btn.textContent='Run Screening';
+
+  const result=document.getElementById('result');
+  const icon=document.getElementById('resultIcon');
+  const durationMs=Date.now()-started;
+
+  if(data.success===false){
+    result.classList.add('show','alert');
+    icon.innerHTML=iconWarn();
+    document.getElementById('status').textContent='Scan Failed';
+    document.getElementById('statusSub').textContent=data.error||'Unable to complete screening. Try again.';
+  } else {
+    const flagged=!!data.weaponDetected;
+    result.classList.add('show', flagged?'alert':'safe');
+    icon.innerHTML=flagged?iconAlert():iconSafe();
+    document.getElementById('status').textContent=flagged?'Alert — Review Required':'Clear';
+    document.getElementById('statusSub').textContent=flagged
+      ? 'Prohibited item indicated. Escalate to a security officer.'
+      : 'No prohibited items indicated in this image.';
+  }
+
+  document.getElementById('scanId').textContent='SCN-'+Math.random().toString(36).slice(2,8).toUpperCase();
+  document.getElementById('scanTime').textContent=new Date().toLocaleTimeString('en-GB');
+  document.getElementById('scanDuration').textContent=(durationMs/1000).toFixed(1)+'s';
+}
+
+function iconSafe(){return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';}
+function iconAlert(){return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M12 9v4M12 17h.01M10.29 3.86l-8.18 14.18A2 2 0 0 0 4 21h16a2 2 0 0 0 1.89-2.96L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>';}
+function iconWarn(){return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';}
+</script>
+</body>
+</html>
